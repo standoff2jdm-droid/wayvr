@@ -269,6 +269,11 @@ impl AppState {
     pub fn late_init(&mut self) {
         self.notifications.run_dbus(&mut self.dbus);
         self.notifications.run_udp();
+        if let Err(e) = self.dbus.watch_kde_keymap(|| {
+            crate::KEYMAP_CHANGE.store(true, std::sync::atomic::Ordering::Relaxed);
+        }) {
+            log::debug!("KDE keyboard layout watcher inactive: {e:?}");
+        }
 
         #[cfg(feature = "openxr")]
         if self.feats.xr_backend.is_open_xr() {
