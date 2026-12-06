@@ -6,14 +6,18 @@ use dbus::{
     arg::{PropMap, Variant},
     blocking::Connection,
     channel::MatchingReceiver,
-    message::MatchRule,
+    message::{MatchRule, SignalArgs},
 };
 
 use crate::subsystem::dbus::{
-    fcitx5::OrgFcitxFcitxController1, notifications::OrgFreedesktopNotifications,
+    fcitx5::OrgFcitxFcitxController1,
+    kde_keyboard_layouts::{OrgKdeKeyboardLayouts, OrgKdeKeyboardLayoutsLayoutChanged},
+    notifications::OrgFreedesktopNotifications,
 };
 
 mod fcitx5;
+#[allow(dead_code, clippy::all, clippy::pedantic)]
+mod kde_keyboard_layouts;
 mod notifications;
 pub mod session;
 
@@ -23,6 +27,7 @@ pub type DbusMatchCallback = Box<dyn FnMut((), &Connection, &Message) -> bool + 
 #[derive(Default)]
 pub struct DbusConnector {
     connection: Option<Connection>,
+    keymap_connection: Option<Connection>,
     session_address: Option<Arc<str>>,
 }
 
@@ -47,6 +52,9 @@ impl DbusConnector {
 
     pub fn tick(&self) {
         if let Some(c) = self.connection.as_ref() {
+            let _ = c.process(Duration::ZERO);
+        }
+        if let Some(c) = self.keymap_connection.as_ref() {
             let _ = c.process(Duration::ZERO);
         }
     }
@@ -108,6 +116,67 @@ impl DbusConnector {
         proxy
             .current_input_method()
             .context("Could not get D-Bus response")
+    }
+
+    pub fn kde_keymap(&self) -> anyhow::Result<(String, String)> {
+        let connection = self.session_connection()?;
+        let proxy = connection.with_proxy(
+            "org.kde.keyboard",
+            "/Layouts",
+            Duration::from_millis(200),
+        );
+
+        let layouts = proxy
+            .get_layouts_list()
+            .context("Could not get KDE keyboard layouts list")?;
+        let index = proxy
+            .get_layout()
+            .context("Could not get KDE active keyboard layout")? as usize;
+        let (layout, variant, _) = layouts
+            .into_iter()
+            .nth(index)
+            .context("KDE active keyboard layout index out of bounds")?;
+        Ok((layout, variant))
+    }
+
+    pub fn kde_set_keymap(&self, layout: &str, variant: &str) -> anyhow::Result<()> {
+        let connection = self.session_connection()?;
+        let proxy = connection.with_proxy(
+            "org.kde.keyboard",
+            "/Layouts",
+            Duration::from_millis(200),
+        );
+
+        let layouts = proxy
+            .get_layouts_list()
+            .context("Could not get KDE keyboard layouts list")?;
+        let index = layouts
+            .iter()
+            .position(|(l, v, _)| l == layout && (variant.is_empty() || v == variant))
+            .context("Requested layout is not configured in KDE")?;
+        proxy
+            .set_layout(index as u32)
+            .context("Could not set KDE keyboard layout")?;
+        Ok(())
+    }
+
+    pub fn watch_kde_keymap<F>(&mut self, on_change: F) -> anyhow::Result<()>
+    where
+        F: Fn() + Send + Sync + 'static,
+    {
+        self.kde_keymap()?;
+        let connection = self.session_connection()?;
+        let rule =
+            OrgKdeKeyboardLayoutsLayoutChanged::match_rule(None, None).with_path("/Layouts");
+        let _ = connection.add_match(
+            rule,
+            move |_: OrgKdeKeyboardLayoutsLayoutChanged, _, _| {
+                on_change();
+                true
+            },
+        )?;
+        self.keymap_connection = Some(connection);
+        Ok(())
     }
 
     pub fn notify_send(

@@ -358,14 +358,19 @@ impl Default for XkbKeymap {
 }
 
 impl XkbKeymap {
-    pub fn from_name(name: &str, model: &str) -> anyhow::Result<Self> {
+    pub fn parse_name(name: &str) -> anyhow::Result<(String, String)> {
         let Some(captures) = KEYMAP_NAME_REGEX.with(|rx| rx.captures(name)) else {
             anyhow::bail!("invalid layout name for keymap switch: {name}");
         };
-        let layout = captures.get(1).map_or("", |g| g.as_str());
-        let variant = captures.get(2).map_or("", |g| g.as_str());
+        let layout = captures.get(1).map_or("", |g| g.as_str()).to_string();
+        let variant = captures.get(2).map_or("", |g| g.as_str()).to_string();
+        Ok((layout, variant))
+    }
 
-        Self::from_model_layout_variant(model, layout, variant)
+    pub fn from_name(name: &str, model: &str) -> anyhow::Result<Self> {
+        let (layout, variant) = Self::parse_name(name)?;
+
+        Self::from_model_layout_variant(model, &layout, &variant)
             .context("Invalid keymap layout or variant")
     }
 
