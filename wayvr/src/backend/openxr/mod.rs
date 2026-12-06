@@ -180,7 +180,7 @@ pub fn openxr_run(args: &Args, params: RunParams) -> Result<(), BackendError> {
 
     // overlays are dropped first on shutdown
     let mut overlays = OverlayWindowManager::<OpenXrOverlayData>::new(&mut app, args.headless)?;
-    let watch_id = overlays.lookup(WATCH_NAME).unwrap(); // want panic
+    let _ = overlays.lookup(WATCH_NAME).unwrap(); // sanity check at startup
 
     if !args.show {
         Toast::new(
@@ -320,7 +320,7 @@ pub fn openxr_run(args: &Args, params: RunParams) -> Result<(), BackendError> {
         app.input_state.post_update(&app.session);
 
         if let Some(ref mut blocker) = blocker {
-            blocker.update(&mut app);
+            blocker.update(&mut app, overlays.has_foreground_overlay());
         }
 
         if app.input_state.just_pressed(|s| s.show_hide) {
@@ -394,20 +394,23 @@ pub fn openxr_run(args: &Args, params: RunParams) -> Result<(), BackendError> {
 
         app.hid_provider.inner.commit();
 
-        let watch = overlays.mut_by_id(watch_id).unwrap(); // want panic
-        if watch.config.active_state.is_none() {
-            watch.config.activate(&mut app, true);
-        }
-        let watch_state = watch.config.active_state.as_mut().unwrap();
-        let watch_transform = watch_state.transform;
-        if watch_state.alpha < 0.05 || !app.session.config.enable_watch {
-            //FIXME: Temporary workaround for Monado bug
-            watch_state.transform = Affine3A::from_scale(Vec3 {
-                x: 0.001,
-                y: 0.001,
-                z: 0.001,
-            });
-            watch_state.alpha = 0.02; // visible but not really. Monado freaks out if no layers are submitted.
+        let mut watch_transform = Affine3A::IDENTITY;
+        if let Some(watch) = overlays.mut_by_id(overlays.watch_id()) {
+            if watch.config.active_state.is_none() {
+                watch.config.activate(&mut app, true);
+            }
+            if let Some(watch_state) = watch.config.active_state.as_mut() {
+                watch_transform = watch_state.transform;
+                if watch_state.alpha < 0.05 || !app.session.config.enable_watch {
+                    //FIXME: Temporary workaround for Monado bug
+                    watch_state.transform = Affine3A::from_scale(Vec3 {
+                        x: 0.001,
+                        y: 0.001,
+                        z: 0.001,
+                    });
+                    watch_state.alpha = 0.02; // visible but not really. Monado freaks out if no layers are submitted.
+                }
+            }
         }
 
         if let Err(e) =
@@ -572,13 +575,13 @@ pub fn openxr_run(args: &Args, params: RunParams) -> Result<(), BackendError> {
         delete_queue.retain(|(_, frame)| *frame > cur_frame);
 
         //FIXME: Temporary workaround for Monado bug
-        let watch = overlays.mut_by_id(watch_id).unwrap(); // want panic
-
-        if let Some(state) = watch.config.active_state.as_mut() {
-            state.transform = watch_transform;
-        }
-        if !app.session.config.enable_watch {
-            watch.config.deactivate();
+        if let Some(watch) = overlays.mut_by_id(overlays.watch_id()) {
+            if let Some(state) = watch.config.active_state.as_mut() {
+                state.transform = watch_transform;
+            }
+            if !app.session.config.enable_watch {
+                watch.config.deactivate();
+            }
         }
     } // main_loop
 
