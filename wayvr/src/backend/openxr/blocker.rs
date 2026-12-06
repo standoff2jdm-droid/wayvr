@@ -25,23 +25,29 @@ impl InputBlocker {
         self.block_inputs(monado, false, false);
     }
 
-    pub fn update(&mut self, app: &mut AppState) {
+    pub fn update(&mut self, app: &mut AppState, freeze_overlay_open: bool) {
         let Some(monado) = &mut app.monado_state else {
             return; // monado not available
         };
 
-        let should_block_inputs = app
+        let hover_blocks_input = app
             .input_state
             .pointers
             .iter()
-            .any(|p| p.interaction.should_block_input)
-            && app.session.config.block_game_input;
+            .any(|p| p.interaction.should_block_input);
 
-        let should_block_poses = app
+        let hover_blocks_poses = app
             .input_state
             .pointers
             .iter()
-            .any(|p| p.interaction.should_block_poses)
+            .any(|p| p.interaction.should_block_poses);
+
+        let should_block_inputs =
+            (freeze_overlay_open || hover_blocks_input) && app.session.config.block_game_input;
+
+        let should_block_poses = ((freeze_overlay_open
+            && app.session.config.block_game_input)
+            || hover_blocks_poses)
             && app.session.config.block_poses_on_kbd_interaction;
 
         if should_block_inputs != self.inputs_blocked_last_frame

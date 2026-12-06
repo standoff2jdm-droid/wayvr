@@ -88,6 +88,25 @@ impl<T> OverlayWindowManager<T>
 where
     T: Default,
 {
+    pub const fn watch_id(&self) -> OverlayID {
+        self.watch_id
+    }
+
+    pub fn has_foreground_overlay(&self) -> bool {
+        self.overlays.values().any(|o| {
+            o.config.active_state.as_ref().is_some_and(|s| s.block_input)
+                && matches!(
+                    o.config.category,
+                    OverlayCategory::Screen
+                        | OverlayCategory::Dashboard
+                        | OverlayCategory::Keyboard
+                        | OverlayCategory::Panel
+                        | OverlayCategory::WayVR
+                )
+                && o.config.name.as_ref() != WATCH_NAME
+        })
+    }
+
     pub fn new(app: &mut AppState, headless: bool) -> anyhow::Result<Self> {
         let mut me = Self {
             wrappers: EditWrapperManager::default(),
