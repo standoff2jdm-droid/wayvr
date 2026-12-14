@@ -206,6 +206,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if RESTART.load(Ordering::Relaxed) {
         log::warn!("Restarting...");
         let exe = std::env::current_exe()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            let err = Command::new(&exe)
+                .args(restart_args(&args, used_backend))
+                .exec();
+            log::error!("Failed to exec restart: {err}");
+        }
+        #[cfg(not(unix))]
         let _ = Command::new(exe)
             .args(restart_args(&args, used_backend))
             .spawn();
