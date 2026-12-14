@@ -25,6 +25,8 @@ pub enum Language {
 	Spanish,
 	#[strum(props(CountryCode = "se", Text = "Svenska"))]
 	Swedish,
+	#[strum(props(CountryCode = "ru", Text = "Русский"))]
+	Russian,
 }
 
 impl Language {
@@ -39,6 +41,7 @@ impl Language {
 			Language::ChineseSimplified => "zh_CN",
 			Language::Spanish => "es_ES",
 			Language::Swedish => "sv_SE",
+			Language::Russian => "ru",
 		}
 	}
 
@@ -47,7 +50,7 @@ impl Language {
 	}
 
 	pub const fn all_codes() -> &'static [&'static str] {
-		&["en", "pl", "ja", "de", "it", "zh_CN", "es", "sv"]
+		&["en", "pl", "ja", "de", "it", "zh_CN", "es", "sv", "ru"]
 	}
 }
 
