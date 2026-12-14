@@ -135,15 +135,9 @@ where
             match create_screens(app) {
                 Ok((data, backend)) => {
                     app.feats.desktop_backend = backend;
-                    let screen_count = data.screens.len();
-                    for (idx, (meta, mut config)) in data.screens.into_iter().enumerate() {
+                    for (_idx, (meta, mut config)) in data.screens.into_iter().enumerate() {
                         config.show_on_spawn = true;
                         me.add(OverlayWindowData::from_config(config), app);
-
-                        if idx + 1 < screen_count {
-                            me.sets.push(OverlayWindowSet::default());
-                            me.switch_to_set(app, Some(me.current_set.unwrap() + 1), false);
-                        }
                         app.screens.push(meta);
                     }
                 }

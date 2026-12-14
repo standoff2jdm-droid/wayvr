@@ -50,12 +50,49 @@ pub const KEYBOARD_NAME: &str = "kbd";
 const AUTO_RELEASE_MODS: [KeyModifier; 5] = [SHIFT, CTRL, ALT, SUPER, ALTGR];
 const SYSTEM_LAYOUT_ALIASES: [&str; 5] = ["mozc", "pinyin", "hangul", "sayura", "unikey"];
 
-fn keymap_layouts(config: &GeneralConfig, layout: &layout::Layout) -> Vec<Arc<str>> {
-    if config.keyboard_layouts.is_empty() {
-        vec![layout.native_layout.as_str().into()]
-    } else {
-        config.keyboard_layouts.clone()
+fn gnome_input_layouts() -> Vec<Arc<str>> {
+    if let Ok(out) = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.input-sources", "sources"])
+        .output()
+        && out.status.success()
+    {
+        let text = String::from_utf8_lossy(&out.stdout);
+        let mut found: Vec<Arc<str>> = Vec::new();
+        let mut rest = text.as_ref();
+        while let Some(pos) = rest.find("('xkb', '") {
+            rest = &rest[pos + 9..];
+            if let Some(end) = rest.find('\'') {
+                let code = rest[..end].split('+').next().unwrap_or("").trim();
+                if !code.is_empty() && !found.iter().any(|l| l.as_ref() == code) {
+                    found.push(code.into());
+                }
+                rest = &rest[end + 1..];
+            } else {
+                break;
+            }
+        }
+        if !found.is_empty() {
+            return found;
+        }
     }
+    Vec::new()
+}
+
+fn keymap_layouts(config: &GeneralConfig, layout: &layout::Layout) -> Vec<Arc<str>> {
+    if !config.keyboard_layouts.is_empty() {
+        return config.keyboard_layouts.clone();
+    }
+    let gnome = gnome_input_layouts();
+    if !gnome.is_empty() {
+        return gnome;
+    }
+    let is_ru = std::env::var("LANG")
+        .map(|v| v.to_lowercase().starts_with("ru"))
+        .unwrap_or(false);
+    if is_ru && layout.native_layout != "ru" {
+        return vec![layout.native_layout.as_str().into(), "ru".into()];
+    }
+    vec![layout.native_layout.as_str().into()]
 }
 
 fn default_keyboard_state(app: &AppState, keymap_switch_layouts: Vec<Arc<str>>) -> KeyboardState {
