@@ -36,7 +36,8 @@
 		},
 		"RELOAD_FROM_DISK": "Перезагрузить XML с диска",
 		"RESET_POSITION": "Сбросить позицию",
-		"TOGGLE_VISIBILITY": "Показать / скрыть"
+		"TOGGLE_VISIBILITY": "Показать / скрыть",
+		"SEND_TO_DESKTOP": "Отправить на рабочий стол"
 	},
 	"DEFAULT": "По умолчанию",
 	"DISABLED": "Отключено",

@@ -1032,6 +1032,15 @@ impl WvrServerState {
             .send(WayVRTask::ProcessTerminationRequest(process_handle, signal));
     }
 
+    pub fn send_window_to_desktop(&mut self, window_handle: window::WindowHandle) {
+        if let Some(w) = self.wm.windows.get(window_handle) {
+            let process_handle = w.process;
+            if let Some(process::Process::Managed(p)) = self.processes.get_mut(process_handle) {
+                p.send_to_desktop();
+            }
+        }
+    }
+
     pub fn close_window(&mut self, window_handle: window::WindowHandle) {
         self.tasks
             .send(WayVRTask::CloseWindowRequest(window_handle));
@@ -1842,6 +1851,7 @@ impl WvrServerState {
                 icon: icon.map(Arc::from),
                 resolution,
                 pos_mode,
+                sent_to_desktop: false,
             }));
 
         Ok(handle)

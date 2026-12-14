@@ -467,6 +467,31 @@ pub(super) fn setup_custom_button<S: 'static>(
                         Ok(EventResult::Consumed)
                     })
                 }
+                "::WvrOverlaySendToDesktop" => {
+                    let arg: Arc<str> = args.collect::<Vec<_>>().join(" ").into();
+                    if arg.is_empty() {
+                        log_cmd_missing_arg(parser_state, TAG, name, command);
+                        return;
+                    }
+
+                    Box::new(move |_common, data, app, _| {
+                        if !test_button(data) || !test_duration(&button, app) {
+                            return Ok(EventResult::Pass);
+                        }
+
+                        app.tasks.enqueue(TaskType::Overlay(OverlayTask::Modify(
+                            OverlaySelector::Name(arg.clone()),
+                            Box::new(move |app, owc| {
+                                let _ = owc.backend.notify(
+                                    app,
+                                    OverlayEventData::WvrCommand(WvrCommand::SendToDesktop),
+                                );
+                            }),
+                        )));
+
+                        Ok(EventResult::Consumed)
+                    })
+                }
                 "::WvrOverlayKillProcess" | "::WvrOverlayTermProcess" => {
                     let arg: Arc<str> = args.collect::<Vec<_>>().join(" ").into();
                     if arg.is_empty() {

@@ -104,6 +104,7 @@
       <!-- title text="${name}" /-->
       <cell translation="BAR.TOGGLE_VISIBILITY" _press="::OverlayToggle ${name}" />
       <cell translation="BAR.RESET_POSITION" _press="::OverlayReset ${name}" />
+      <cell translation="BAR.SEND_TO_DESKTOP" _press="::WvrOverlaySendToDesktop ${name}" />
       <cell translation="BAR.CLOSE_APP" _press="::WvrOverlayTermProcess ${name}" />
       <cell translation="BAR.FORCE_CLOSE_APP" _press="::WvrOverlayKillProcess ${name}" />
     </context_menu>

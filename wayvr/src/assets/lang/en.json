@@ -36,7 +36,8 @@
 		},
 		"RELOAD_FROM_DISK": "Reload XML from disk",
 		"RESET_POSITION": "Reset position",
-		"TOGGLE_VISIBILITY": "Toggle visibility"
+		"TOGGLE_VISIBILITY": "Toggle visibility",
+		"SEND_TO_DESKTOP": "Send to desktop"
 	},
 	"DEFAULT": "Default",
 	"DISABLED": "Disabled",

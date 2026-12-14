@@ -18,6 +18,7 @@ pub struct WayVRProcess {
     pub icon: Option<Arc<str>>,
 
     pub userdata: HashMap<String, String>,
+    pub sent_to_desktop: bool,
 }
 
 #[derive(Debug)]
@@ -88,6 +89,11 @@ impl Process {
 impl Drop for WayVRProcess {
     fn drop(&mut self) {
         if self.is_running() {
+            if !self.sent_to_desktop
+                && !crate::RESTART.load(std::sync::atomic::Ordering::Relaxed)
+            {
+                self.relaunch_on_host_desktop();
+            }
             log::info!(
                 "Sending SIGTERM (graceful exit) to process {} ({})",
                 self.child.id(),
@@ -99,6 +105,89 @@ impl Drop for WayVRProcess {
 }
 
 impl WayVRProcess {
+    pub fn relaunch_on_host_desktop(&self) {
+        let (real_exec, real_args): (&str, &[String]) =
+            if self.exec_path.ends_with("cage") {
+                if let Some(pos) = self.args.iter().position(|a| a == "--")
+                    && pos + 1 < self.args.len()
+                {
+                    (&self.args[pos + 1], &self.args[pos + 2..])
+                } else if !self.args.is_empty() {
+                    (&self.args[0], &self.args[1..])
+                } else {
+                    (&self.exec_path, &self.args)
+                }
+            } else {
+                (&self.exec_path, &self.args)
+            };
+
+        if real_exec.ends_with("xwayland-satellite") {
+            return;
+        }
+
+        let env_pairs: Vec<(&str, &str)> = self
+            .env
+            .iter()
+            .filter(|(k, _)| {
+                !matches!(
+                    k.as_str(),
+                    "WAYLAND_DISPLAY" | "DISPLAY" | "WAYVR_AUTH_KEY" | "XDG_SESSION_TYPE"
+                )
+            })
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+
+        let mut cmd = std::process::Command::new("systemd-run");
+        cmd.arg("--user").arg("--collect").arg("--quiet");
+        if let Some(wd) = &self.working_dir {
+            cmd.arg(format!("--working-directory={wd}"));
+        }
+        for (k, v) in &env_pairs {
+            cmd.arg("-E").arg(format!("{k}={v}"));
+        }
+        cmd.arg("--").arg(real_exec).args(real_args);
+
+        match cmd.spawn() {
+            Ok(_) => {
+                log::info!("Relaunched {} on host desktop via systemd-run", real_exec);
+                return;
+            }
+            Err(e) => {
+                log::warn!("systemd-run failed for host relaunch ({e}); falling back to setsid");
+            }
+        }
+
+        let mut fallback = std::process::Command::new(real_exec);
+        fallback.args(real_args);
+        if let Some(wd) = &self.working_dir {
+            fallback.current_dir(wd);
+        }
+        for (k, v) in &env_pairs {
+            fallback.env(k, v);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            unsafe {
+                fallback.pre_exec(|| {
+                    libc::setsid();
+                    Ok(())
+                });
+            }
+        }
+        if let Err(e) = fallback.spawn() {
+            log::warn!("Failed to relaunch {real_exec} on host desktop: {e}");
+        }
+    }
+
+    pub fn send_to_desktop(&mut self) {
+        if self.sent_to_desktop {
+            return;
+        }
+        self.sent_to_desktop = true;
+        self.relaunch_on_host_desktop();
+        self.kill(libc::SIGTERM);
+    }
     fn is_running(&mut self) -> bool {
         match self.child.try_wait() {
             Ok(Some(_exit_status)) => false,

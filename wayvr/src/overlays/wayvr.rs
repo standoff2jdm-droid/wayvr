@@ -78,6 +78,7 @@ pub enum WvrCommand {
     SetIcon(Arc<str>),
     CloseWindow,
     KillProcess(KillSignal),
+    SendToDesktop,
 }
 
 fn cursor_surface(surface: &WlSurface) -> Option<CursorSurface> {
@@ -346,6 +347,15 @@ impl WvrWindowBackend {
                         let button = button.clone();
 
                         let callback: EventCallback<AppState, WindowHandle> = match command {
+                            "::DecorSendToDesktop" => Box::new(move |_common, data, app, state| {
+                                if !test_button(data) || !test_duration(&button, app) {
+                                    return Ok(EventResult::Pass);
+                                }
+
+                                app.wvr_server.as_mut().unwrap().send_window_to_desktop(*state);
+
+                                Ok(EventResult::Consumed)
+                            }),
                             "::DecorCloseWindow" => Box::new(move |_common, data, app, state| {
                                 if !test_button(data) || !test_duration(&button, app) {
                                     return Ok(EventResult::Pass);
@@ -1082,6 +1092,12 @@ impl OverlayBackend for WvrWindowBackend {
                     return Ok(());
                 };
                 wvr_server.terminate_process(p.process, signal);
+            }
+            OverlayEventData::WvrCommand(WvrCommand::SendToDesktop) => {
+                app.wvr_server
+                    .as_mut()
+                    .unwrap()
+                    .send_window_to_desktop(self.window);
             }
             OverlayEventData::ResizeRequest(new_size) => {
                 let wvr_server = app.wvr_server.as_mut().unwrap();
