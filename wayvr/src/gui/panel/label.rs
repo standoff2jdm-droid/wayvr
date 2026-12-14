@@ -154,9 +154,13 @@ pub(super) fn setup_custom_label<S: 'static>(
                 locale: {
                     let i18n = app.wgui_globals.i18n();
                     let locale = i18n.get_locale();
-                    match pure_rust_locales::Locale::try_from(locale.to_string().as_str()) {
-                        Ok(loc) => loc,
-                        Err(_) => pure_rust_locales::Locale::en_US,
+                    let loc_str = locale.to_string();
+                    match loc_str.as_str() {
+                        "ru" | "ru_RU" => pure_rust_locales::Locale::ru_RU,
+                        other => match pure_rust_locales::Locale::try_from(other) {
+                            Ok(loc) => loc,
+                            Err(_) => pure_rust_locales::Locale::en_US,
+                        },
                     }
                 },
             };

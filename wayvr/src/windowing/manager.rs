@@ -1446,7 +1446,14 @@ impl<T> OverlayWindowManager<T> {
                 let Some(state) = set.inactive_overlays.arc_rm(&name) else {
                     continue;
                 };
-                if self.current_set == Some(i) {
+                if self.current_set == Some(i)
+                    || (self.current_set.is_none()
+                        && show_on_spawn
+                        && self.overlays[oid].config.category == OverlayCategory::WayVR)
+                {
+                    if self.current_set.is_none() {
+                        self.current_set = Some(i);
+                    }
                     let o = &mut self.overlays[oid];
                     o.config.active_state = Some(state);
                     o.config.reset(app, false);
