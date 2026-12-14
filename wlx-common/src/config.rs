@@ -115,10 +115,10 @@ pub enum AltModifier {
 
 #[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, AsRefStr, EnumString, EnumProperty, VariantArray)]
 pub enum HandsfreePointer {
+	#[default]
 	#[strum(props(Translation = "APP_SETTINGS.OPTION.NONE"))]
 	None,
 	#[strum(props(Translation = "APP_SETTINGS.OPTION.HMD_PINCH", Backend = "OpenXR"))]
-	#[default]
 	Hmd,
 	#[strum(props(Translation = "APP_SETTINGS.OPTION.HMD_ONLY"))]
 	HmdOnly,

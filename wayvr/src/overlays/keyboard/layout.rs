@@ -121,9 +121,14 @@ impl Layout {
             button_state = KeyButtonData::KeymapSwitch {
                 layouts: keyboard_layouts.to_vec(),
             };
-            let layout_name = keymap
+            let raw_name = keymap
                 .as_ref()
-                .map_or("Layout", |m| m.get_layout_code().as_ref());
+                .map_or("EN", |m| m.get_layout_code().as_ref());
+            let layout_name = match raw_name.to_ascii_lowercase().as_str() {
+                "wayland" | "us" | "en" => "EN".to_string(),
+                "ru" => "RU".to_string(),
+                other => other.to_ascii_uppercase(),
+            };
             return Some(KeyData {
                 label: vec![layout_name.into()],
                 button_state,
