@@ -305,20 +305,40 @@ where
 	Ok(T::deserialize(value).unwrap_or_default())
 }
 
+fn def_language() -> Option<locale::Language> {
+	locale::Language::from_system_env()
+}
+
 fn def_timezones() -> Vec<String> {
 	const EMEA: i32 = -60 * 60; // UTC-1
 	const APAC: i32 = 5 * 60 * 60; // UTC+5
 
-	let offset = chrono::Local::now().offset().fix();
-	match offset.local_minus_utc() {
+	let offset_sec = chrono::Local::now().offset().fix().local_minus_utc();
+	let is_ru = matches!(locale::Language::from_system_env(), Some(locale::Language::Russian));
+	if is_ru {
+		return match offset_sec {
+			// Moscow / Western Russia (UTC+2..+4): show Siberia & Far East
+			..=14400 => vec!["Asia/Krasnoyarsk".into(), "Asia/Vladivostok".into()],
+			// Urals / Siberia (UTC+5..+9, e.g. Krasnoyarsk UTC+7): show Moscow & Vladivostok
+			14401..=32400 => vec!["Europe/Moscow".into(), "Asia/Vladivostok".into()],
+			// Far East (UTC+10..+12): show Moscow & Krasnoyarsk
+			_ => vec!["Europe/Moscow".into(), "Asia/Krasnoyarsk".into()],
+		};
+	}
+
+	match offset_sec {
 		i32::MIN..EMEA => vec!["Europe/Paris".into(), "Asia/Tokyo".into()],
 		EMEA..APAC => vec!["America/New_York".into(), "Asia/Tokyo".into()],
 		APAC..=i32::MAX => vec!["Europe/Paris".into(), "America/New_York".into()],
 	}
 }
 
-fn def_default() -> Arc<str> {
-	"Default".into()
+fn def_palette() -> Arc<str> {
+	"Everforest".into()
+}
+
+const fn def_handsfree_pointer() -> HandsfreePointer {
+	HandsfreePointer::Hmd
 }
 
 fn def_theme_path() -> Arc<str> {
@@ -334,7 +354,8 @@ pub struct GeneralConfig {
 	#[serde(default = "def_theme_path")]
 	pub theme_path: Arc<str>,
 
-	pub language: Option<locale::Language>, // auto-detected at runtime if unset
+	#[serde(default = "def_language")]
+	pub language: Option<locale::Language>, // auto-detected from system locale if unset
 
 	#[serde(default = "def_one")]
 	#[serde(alias = "ui_animation_speed", alias = "animation_speed" /* old name */)]
@@ -540,7 +561,7 @@ pub struct GeneralConfig {
 	#[serde(default)]
 	pub keyboard_middle_click_mode: AltModifier,
 
-	#[serde(default)]
+	#[serde(default = "def_handsfree_pointer")]
 	pub handsfree_pointer: HandsfreePointer,
 
 	#[serde(default)]
@@ -552,7 +573,7 @@ pub struct GeneralConfig {
 	#[serde(default)]
 	pub chroma_key_params: ChromaKeyParams,
 
-	#[serde(default)]
+	#[serde(default = "def_true")]
 	pub tutorial_graduated: bool,
 
 	#[serde(default)]
@@ -576,7 +597,7 @@ pub struct GeneralConfig {
 	#[serde(default)]
 	pub whisper_recent_languages: Vec<Arc<str>>,
 
-	#[serde(default = "def_default")]
+	#[serde(default = "def_palette")]
 	pub color_palette: Arc<str>,
 
 	#[serde(default)]

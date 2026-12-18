@@ -114,11 +114,40 @@ pub(super) fn setup_custom_label<S: 'static>(
 
             let format = match display {
                 "name" => {
+                    let is_ru = matches!(
+                        app.wgui_globals.i18n().get_locale().get_matched(),
+                        "ru" | "ru_RU"
+                    );
                     let maybe_pretty_tz = tz_str.and_then(|tz_name| {
-                        tz_name.split('/').next_back().map(|x| x.replace('_', " "))
+                        tz_name
+                            .split('/')
+                            .next_back()
+                            .map(|x| x.replace('_', " "))
                     });
 
-                    let pretty_tz = maybe_pretty_tz.as_ref().map_or("Local", |x| x.as_str());
+                    let pretty_tz: std::borrow::Cow<'_, str> = match (is_ru, maybe_pretty_tz.as_deref()) {
+                        (true, None) => "Местное".into(),
+                        (true, Some("Moscow")) => "Москва".into(),
+                        (true, Some("Vladivostok")) => "Владивосток".into(),
+                        (true, Some("Krasnoyarsk")) => "Красноярск".into(),
+                        (true, Some("Novosibirsk")) => "Новосибирск".into(),
+                        (true, Some("Yekaterinburg")) => "Екатеринбург".into(),
+                        (true, Some("Kaliningrad")) => "Калининград".into(),
+                        (true, Some("Samara")) => "Самара".into(),
+                        (true, Some("Omsk")) => "Омск".into(),
+                        (true, Some("Irkutsk")) => "Иркутск".into(),
+                        (true, Some("Yakutsk")) => "Якутск".into(),
+                        (true, Some("Magadan")) => "Магадан".into(),
+                        (true, Some("Kamchatka")) => "Камчатка".into(),
+                        (true, Some("Sakhalin")) => "Сахалин".into(),
+                        (true, Some("Tokyo")) => "Токио".into(),
+                        (true, Some("Paris")) => "Париж".into(),
+                        (true, Some("London")) => "Лондон".into(),
+                        (true, Some("Berlin")) => "Берлин".into(),
+                        (true, Some("New York")) => "Нью-Йорк".into(),
+                        (_, Some(other)) => other.into(),
+                        (false, None) => "Local".into(),
+                    };
 
                     let mut globals = layout.state.globals.get();
                     layout
@@ -126,7 +155,7 @@ pub(super) fn setup_custom_label<S: 'static>(
                         .widgets
                         .cast_as::<WidgetLabel>(attribs.widget_id)
                         .unwrap()
-                        .set_text_simple(&mut globals, Translation::from_raw_text(pretty_tz));
+                        .set_text_simple(&mut globals, Translation::from_raw_text(pretty_tz.as_ref()));
 
                     // does not need to be dynamic
                     return;

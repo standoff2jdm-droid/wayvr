@@ -52,6 +52,68 @@ impl Language {
 	pub const fn all_codes() -> &'static [&'static str] {
 		&["en", "pl", "ja", "de", "it", "zh_CN", "es", "sv", "ru"]
 	}
+
+	pub fn from_locale_str(raw: &str) -> Option<Self> {
+		let cleaned = raw
+			.trim()
+			.trim_matches('"')
+			.trim_matches('\'')
+			.split(['.', '@'])
+			.next()
+			.unwrap_or("")
+			.to_lowercase();
+		if cleaned.is_empty() || cleaned == "c" || cleaned == "posix" {
+			return None;
+		}
+		if cleaned.starts_with("ru") {
+			Some(Self::Russian)
+		} else if cleaned.starts_with("en_gb") || cleaned.starts_with("en-gb") {
+			Some(Self::British)
+		} else if cleaned.starts_with("en") {
+			Some(Self::English)
+		} else if cleaned.starts_with("pl") {
+			Some(Self::Polish)
+		} else if cleaned.starts_with("ja") {
+			Some(Self::Japanese)
+		} else if cleaned.starts_with("de") {
+			Some(Self::German)
+		} else if cleaned.starts_with("it") {
+			Some(Self::Italian)
+		} else if cleaned.starts_with("zh") {
+			Some(Self::ChineseSimplified)
+		} else if cleaned.starts_with("es") {
+			Some(Self::Spanish)
+		} else if cleaned.starts_with("sv") {
+			Some(Self::Swedish)
+		} else {
+			None
+		}
+	}
+
+	pub fn from_system_env() -> Option<Self> {
+		for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
+			if let Ok(val) = std::env::var(var)
+				&& let Some(lang) = Self::from_locale_str(&val)
+			{
+				return Some(lang);
+			}
+		}
+		// Fallback to /etc/locale.conf when launched under a stripped systemd/WiVRn environment
+		if let Ok(text) = std::fs::read_to_string("/etc/locale.conf") {
+			for line in text.lines() {
+				let trimmed = line.trim();
+				if let Some(rest) = trimmed
+					.strip_prefix("LC_ALL=")
+					.or_else(|| trimmed.strip_prefix("LC_MESSAGES="))
+					.or_else(|| trimmed.strip_prefix("LANG="))
+					&& let Some(lang) = Self::from_locale_str(rest)
+				{
+					return Some(lang);
+				}
+			}
+		}
+		None
+	}
 }
 
 pub struct WayVRLangsList {}
@@ -86,7 +148,7 @@ impl wgui::assets::LangProvider for WayVRLangProvider {
 
 impl WayVRLangProvider {
 	pub fn from_config(config: &GeneralConfig) -> Self {
-		if let Some(lang) = &config.language {
+		if let Some(lang) = config.language.or_else(Language::from_system_env) {
 			return Self {
 				forced_lang: Some(lang.code().into()),
 			};
