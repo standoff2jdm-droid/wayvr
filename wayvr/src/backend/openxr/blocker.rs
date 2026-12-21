@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use libmonado::{BlockFlags, ClientLogic, ClientState, Monado, Version};
 use log::trace;
 use wgui::log::LogErr;
@@ -5,11 +7,13 @@ use wgui::log::LogErr;
 use crate::state::AppState;
 
 const HEADLESS_APPS_TO_BLOCK: &[&str] = &["xr-hotas"];
+const REAPPLY_INTERVAL: Duration = Duration::from_secs(1);
 
 pub(super) struct InputBlocker {
     use_io_blocks: bool,
     inputs_blocked_last_frame: bool,
     poses_blocked_last_frame: bool,
+    last_applied: Instant,
 }
 
 impl InputBlocker {
@@ -18,6 +22,7 @@ impl InputBlocker {
             use_io_blocks: monado.get_api_version() >= Version::new(1, 6, 0),
             inputs_blocked_last_frame: false,
             poses_blocked_last_frame: false,
+            last_applied: Instant::now(),
         }
     }
 
@@ -50,15 +55,21 @@ impl InputBlocker {
             || hover_blocks_poses)
             && app.session.config.block_poses_on_kbd_interaction;
 
-        if should_block_inputs != self.inputs_blocked_last_frame
-            || should_block_poses != self.poses_blocked_last_frame
-        {
-            if should_block_inputs {
-                trace!("Blocking input");
-            } else {
-                trace!("Unblocking input");
+        let state_changed = should_block_inputs != self.inputs_blocked_last_frame
+            || should_block_poses != self.poses_blocked_last_frame;
+        let periodic_refresh = (should_block_inputs || should_block_poses)
+            && self.last_applied.elapsed() >= REAPPLY_INTERVAL;
+
+        if state_changed || periodic_refresh {
+            if state_changed {
+                if should_block_inputs {
+                    trace!("Blocking input");
+                } else {
+                    trace!("Unblocking input");
+                }
             }
             self.block_inputs(&mut monado.ipc, should_block_inputs, should_block_poses);
+            self.last_applied = Instant::now();
         }
 
         self.inputs_blocked_last_frame = should_block_inputs;

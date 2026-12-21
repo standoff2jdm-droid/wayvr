@@ -701,11 +701,27 @@ impl OverlayBackend for WvrWindowBackend {
     }
 
     fn pause(&mut self, app: &mut state::AppState) -> anyhow::Result<()> {
+        if self.panel_hovered {
+            self.panel.on_left(app, 0);
+            self.panel.on_left(app, 1);
+            self.panel_hovered = false;
+        }
+        self.popup_outside_button = None;
+        self.scrolling = false;
+        if let Some(wvr_server) = app.wvr_server.as_mut() {
+            wvr_server.release_window_pointer(self.window);
+        }
         self.panel.pause(app)
     }
 
     fn resume(&mut self, app: &mut state::AppState) -> anyhow::Result<()> {
         self.just_resumed = true;
+        self.panel_hovered = false;
+        self.popup_outside_button = None;
+        self.scrolling = false;
+        if let Some(wvr_server) = app.wvr_server.as_mut() {
+            wvr_server.reactivate_window(self.window);
+        }
         self.panel.resume(app)
     }
 

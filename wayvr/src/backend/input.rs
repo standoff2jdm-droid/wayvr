@@ -758,7 +758,7 @@ fn handle_scroll<O>(hit: &PointerHit, hovered: &mut OverlayWindowData<O>, app: &
     let scroll_y = pointer.now.scroll_y
         * scroll_factor
         * config.scroll_speed
-        * if config.invert_scroll_direction_x {
+        * if config.invert_scroll_direction_y {
             -1.0
         } else {
             1.0

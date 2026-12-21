@@ -22,8 +22,10 @@ use wlx_common::{
 };
 
 pub const WATCH_NAME: &str = "watch";
-pub const WATCH_POS: Vec3 = vec3(-0.03, -0.01, 0.125);
-pub const WATCH_ROT: Quat = Quat::from_xyzw(-0.707_106_6, 0.000_796_361_8, 0.707_106_6, 0.0);
+pub const WATCH_POS: Vec3 = vec3(-0.025, 0.015, 0.095);
+// Base wrist-facing orientation (-0.7071068, 0, 0.7071068, 0) compensated by -22 deg around local Z
+// so the watch sits level along the forearm on OpenXR aim poses (Quest Touch & hand tracking).
+pub const WATCH_ROT: Quat = Quat::from_xyzw(-0.694_115_1, -0.134_922_3, 0.694_115_1, 0.134_922_3);
 
 #[derive(Default)]
 struct WatchState {

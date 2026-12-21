@@ -1510,6 +1510,58 @@ impl WvrServerState {
         self.wm.mouse = None;
     }
 
+    pub fn release_window_pointer(&mut self, window: window::WindowHandle) {
+        if let Some(pending) = self
+            .pending_release
+            .as_ref()
+            .filter(|pending| pending.hover_window == window)
+            .cloned()
+        {
+            self.pending_release = None;
+            self.manager.send_pointer_button(pending.index, false);
+        }
+        if self.manager.state.dnd_pointer.is_some()
+            && self
+                .wm
+                .mouse
+                .as_ref()
+                .is_some_and(|mouse| mouse.hover_window == window)
+        {
+            self.manager.state.dnd_pointer = None;
+        }
+        self.manager.state.pointer_button_owner = None;
+        self.mouse_freeze = Instant::now();
+        if let Some(mouse) = self
+            .wm
+            .mouse
+            .as_ref()
+            .filter(|mouse| mouse.hover_window == window)
+        {
+            let pos = mouse.pos;
+            self.manager
+                .send_mouse_move(None, pos, DVec2::ZERO, DVec2::ZERO);
+            self.wm.mouse = None;
+        }
+        if self
+            .last_hover
+            .as_ref()
+            .is_some_and(|mouse| mouse.hover_window == window)
+        {
+            self.last_hover = None;
+        }
+    }
+
+    pub fn reactivate_window(&mut self, window: window::WindowHandle) {
+        if let Some(win) = self.wm.windows.get(window) {
+            win.toplevel.with_pending_state(|state| {
+                state
+                    .states
+                    .set(smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State::Activated);
+            });
+            win.toplevel.send_configure();
+        }
+    }
+
     pub const fn get_focused_window(&self) -> Option<window::WindowHandle> {
         if !self.has_input_focus {
             return None;

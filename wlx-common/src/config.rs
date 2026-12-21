@@ -457,7 +457,7 @@ pub struct GeneralConfig {
 	#[serde(default)]
 	pub left_handed_mouse: bool,
 
-	#[serde(default)]
+	#[serde(default = "def_true")]
 	pub block_game_input: bool,
 
 	#[serde(default = "def_true")]
